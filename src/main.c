@@ -37,6 +37,9 @@ const char *usage =
     "Usage:\n"
     "rl78flash [options] <port> [<file>]\n"
     "\t-v\tVerbose mode (several times increase verbose level)\n"
+#ifdef __linux__
+    "\t-Z\tUse a 300 baud zero instead of BREAK (mode 1 only, no -d or -n)\n"
+#endif
     "\t-i\tDisplay info about MCU\n"
     "\t-a\tAuto mode (Erase-Write-Verify-Reset)\n"
     "\t-e\tErase memory\n"
@@ -75,6 +78,7 @@ int main(int argc, char *argv[])
     char write = 0;
     char reset_after = 0;
     char wait = 0;
+    int slow_zero = 0;
     char display_info = 0;
     int8_t mode = 0;
     char invert_reset = 0;
@@ -90,7 +94,7 @@ int main(int argc, char *argv[])
 
     char *endp;
     int opt;
-    while ((opt = getopt(argc, argv, "xyab:cvwrdeim:np:P:C:D:t:h?")) != -1)
+    while ((opt = getopt(argc, argv, "Zxyab:cvwrdeim:np:P:C:D:t:h?")) != -1)
     {
         switch (opt)
         {
@@ -198,6 +202,11 @@ int main(int argc, char *argv[])
         case 'd':
             wait = 1;
             break;
+#ifdef __linux__
+        case 'Z':
+            slow_zero = 1;
+            break;
+#endif
         case 'i':
             display_info = 1;
             break;
@@ -223,6 +232,15 @@ int main(int argc, char *argv[])
     if (invert_reset)
     {
         mode |= MODE_INVERT_RESET;
+    }
+    if (slow_zero)
+    {
+        if (mode != 0 || wait)
+        {
+            fprintf(stderr, "-Z requires mode 1 without -d or -n\n");
+            return EINVAL;
+        }
+        mode |= MODE_SLOW_ZERO;
     }
     char *portname = NULL;
     char *filename = NULL;

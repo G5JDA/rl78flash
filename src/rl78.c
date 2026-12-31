@@ -61,21 +61,37 @@ int rl78_reset_init(port_handle_t fd, int wait, int baud, int mode, float voltag
                (mode & (MODE_UART | MODE_RESET)) + 1,
                (mode & MODE_INVERT_RESET) ? " with RESET inversion" : "");
     }
-    rl78_set_reset(fd, mode, 0);                            /* RESET -> 0 */
-    serial_set_txd(fd, 0);                                  /* TOOL0 -> 0 */
-    if (wait)
+#ifdef __linux__
+    if (mode & MODE_SLOW_ZERO)
     {
-        printf("Turn MCU's power on and press any key...");
-        wait_kbhit();
-        printf("\n");
+        if (verbose_level)
+        {
+            printf("Using 300 baud zero for TOOL0, then 115200 baud\n");
+        }
+        if (serial_slow_zero(fd) < 0)
+        {
+            return -1;
+        }
     }
-    serial_flush(fd);
-    usleep(1000);
-    rl78_set_reset(fd, mode, 1);                            /* RESET -> 1 */
-    usleep(3000);
-    serial_set_txd(fd, 1);                                  /* TOOL0 -> 1 */
-    usleep(1000);
-    serial_flush(fd);
+    else
+#endif
+    {
+        rl78_set_reset(fd, mode, 0);                            /* RESET -> 0 */
+        serial_set_txd(fd, 0);                                  /* TOOL0 -> 0 */
+        if (wait)
+        {
+            printf("Turn MCU's power on and press any key...");
+            wait_kbhit();
+            printf("\n");
+        }
+        serial_flush(fd);
+        usleep(1000);
+        rl78_set_reset(fd, mode, 1);                            /* RESET -> 1 */
+        usleep(3000);
+        serial_set_txd(fd, 1);                                  /* TOOL0 -> 1 */
+        usleep(1000);
+        serial_flush(fd);
+    }
     if (3 <= verbose_level)
     {
         printf("Send 1-byte data for setting mode\n");
@@ -91,7 +107,10 @@ int rl78_reset_init(port_handle_t fd, int wait, int baud, int mode, float voltag
 
 int rl78_reset(port_handle_t fd, int mode)
 {
-    serial_set_txd(fd, 1);                                  /* TOOL0 -> 1 */
+    if (!(mode & MODE_SLOW_ZERO))
+    {
+        serial_set_txd(fd, 1);
+    }
     rl78_set_reset(fd, mode, 0);                            /* RESET -> 0 */
     usleep(10000);
     rl78_set_reset(fd, mode, 1);                            /* RESET -> 1 */

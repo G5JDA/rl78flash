@@ -20,6 +20,9 @@
 #include "serial.h"
 #include "rl78.h"
 #include <termios.h>
+#ifdef __linux__
+#include <poll.h>
+#endif
 #include <fcntl.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -159,6 +162,54 @@ int serial_set_rts(port_handle_t fd, int level)
     }
     return ioctl(fd, command, &rts);
 }
+
+#ifdef __linux__
+/* A 300 baud 8N2 zero holds TXD low for 30 ms. Release DTR during
+ * those nine low bits. USB scheduling makes this best-effort. */
+int serial_slow_zero(port_handle_t fd)
+{
+    struct termios saved, slow;
+    struct pollfd rx = { .fd = fd, .events = POLLIN };
+    unsigned char echo;
+    int ok = 0;
+    if (tcgetattr(fd, &saved) < 0)
+    {
+        perror("Read serial settings");
+        return -1;
+    }
+    slow = saved;
+    if (cfsetispeed(&slow, B300) || cfsetospeed(&slow, B300)
+        || tcsetattr(fd, TCSANOW, &slow))
+    {
+        perror("Set 300 baud");
+        return -1;
+    }
+    if (serial_set_dtr(fd, 0) || usleep(2000) || serial_flush(fd)
+        || write(fd, "\0", 1) != 1 || usleep(10000)
+        || serial_set_dtr(fd, 1) || usleep(30000))
+    {
+        perror("Slow zero reset");
+    }
+    else if (poll(&rx, 1, 20) == 1 && read(fd, &echo, 1) == 1 && echo == 0)
+    {
+        ok = 1;
+    }
+    else
+    {
+        fprintf(stderr, "Missing or incorrect 300 baud zero echo\n");
+    }
+    if (!ok && serial_set_dtr(fd, 1))
+    {
+        perror("Release reset");
+    }
+    if (tcsetattr(fd, TCSANOW, &saved) || tcflush(fd, TCIFLUSH))
+    {
+        perror("Restore serial settings");
+        return -1;
+    }
+    return ok ? 0 : -1;
+}
+#endif
 
 int serial_set_txd(port_handle_t fd, int level)
 {

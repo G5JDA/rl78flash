@@ -23,6 +23,9 @@
 #if WIN32 != 1
 
 typedef int port_handle_t;
+#ifdef __linux__
+int serial_slow_zero(port_handle_t fd);
+#endif
 #define INVALID_HANDLE_VALUE (-1)
 
 #else

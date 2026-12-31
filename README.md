@@ -1,3 +1,18 @@
+> [!WARNING]
+> **This fork is an AI-assisted bodge for a counterfeit FT232RL that didn't
+> support the serial BREAK command.** The workaround code has had **no code
+> review**. Use it at your own risk. Flashing can erase firmware or leave
+> the target unusable.
+>
+> Build `rl78flash` from this fork and pass `-Z` to try the workaround.
+> It sends a zero byte at 300 baud to hold TOOL0 low during reset.
+> Without `-Z`, the original BREAK behaviour remains in place.
+>
+> - Linux only, mode 1 only. Incompatible with `-d` and `-n`.
+> - Requires DTR-controlled reset and an echo of the transmitted zero byte.
+> - USB timing varies, so bootloader entry may be unreliable.
+> - The badges, downloads and clone command below refer to the upstream project.
+
 [![Build Status](https://travis-ci.org/msalau/rl78flash.svg?branch=master)](https://travis-ci.org/msalau/rl78flash)
 [![Coverity Scan Build Status](https://scan.coverity.com/projects/5448/badge.svg)](https://scan.coverity.com/projects/5448)
 

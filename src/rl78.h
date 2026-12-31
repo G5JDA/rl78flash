@@ -77,6 +77,7 @@
 #define MODE_RESET_RTS    MODE_RESET
 #define MODE_MAX_VALUE    (MODE_UART | MODE_RESET)
 #define MODE_MIN_VALUE    0
+#define MODE_SLOW_ZERO    0x40
 #define MODE_INVERT_RESET 0x80
 
 #define PROTOCOL_VERSION_A 0 /* most RL78 chips */
